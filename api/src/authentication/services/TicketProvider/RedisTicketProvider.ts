@@ -16,7 +16,7 @@ export class RedisTicketProvider implements TicketProvider {
     const ticket = createId()
     const key = this.KEY_PREFIX.concat(ticket)
 
-    await this.redisClient.json.set(key, '$', payload as RedisJSON, { condition: 'NX' })
+    await this.redisClient.set(key, JSON.stringify(payload))
     await this.redisClient.expire(key, validityInMinutes * 60)
 
     this.redisClient.destroy()
@@ -44,7 +44,7 @@ export class RedisTicketProvider implements TicketProvider {
       return Err(new InvalidTicket())
     }
 
-    const ticketData = await this.redisClient.json.get(key) as T
+    const ticketData = JSON.parse(await this.redisClient.get(key) || '') as T
     const ttl = await this.redisClient.ttl(key)
 
     if (ttl <= 0) {
@@ -52,7 +52,7 @@ export class RedisTicketProvider implements TicketProvider {
       return Err(new ExpiredTicket())
     }
 
-    await this.redisClient.json.del(key)
+    await this.redisClient.del(key)
     this.redisClient.destroy()
 
     return Ok(ticketData)

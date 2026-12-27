@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>STOMP Client</title>
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  <style>
+    body {
+      font-family: monospace;
+      padding: 1rem;
+      max-width: 800px;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #publishSection {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    label,
+    select,
+    input,
+    textarea,
+    button {
+      display: block;
+      margin-top: 10px;
+    }
+
+    textarea {
+      resize: none;
+    }
+
+    label {
+      font-size: 14pt;
+    }
+
+    input,
+    select {
+      padding: 8px;
+    }
+
+    button {
+      padding: 4px;
+    }
+
+    .inputs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .inputs>div {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+
+    #messages {
+      margin-top: 20px;
+      border: 1px solid #ccc;
+      padding: 10px;
+      height: 250px;
+      overflow-y: scroll;
+      white-space: pre-line;
+      background: #f9f9f9;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>STOMP Client</h1>
+
+  <div class="inputs">
+    <div>
+      <label>WebSocket URL:</label>
+      <input type="text" id="wsUrl" value="ws://localhost:8080/service-order" />
+    </div>
+    <div>
+      <label>Auth Ticket:</label>
+      <input type="text" id="ticket" placeholder="00000000000000000" value="1234567f89" />
+    </div>
+  </div>
+
+  <button id="connectBtn">Conectar</button>
+
+  <div class="inputs">
+    <div style="width: 30%">
+      <label>Comando:</label>
+      <select id="command">
+        <option value="send">SEND</option>
+        <option value="subscribe">SUBSCRIBE</option>
+      </select>
+    </div>
+    <div style="width: 70%">
+      <label id="destLabel">Rota:</label>
+      <input type="text" id="destination" placeholder="/topic/test" />
+    </div>
+  </div>
+
+  <div id="publishSection">
+    <label>Mensagem:</label>
+    <textarea id="messageBody" rows="4" placeholder="Digite a mensagem"></textarea>
+  </div>
+
+  <button id="executeBtn">Executar</button>
+
+  <div id="messages"></div>
+  <button id="clearBtn">Limpar mensagens</button>
+
+  <script>
+    let client;
+    let subscription;
+
+    const wsUrl = document.getElementById("wsUrl");
+    const connectBtn = document.getElementById("connectBtn");
+    const command = document.getElementById("command");
+    const destination = document.getElementById("destination");
+    const messageBody = document.getElementById("messageBody");
+    const executeBtn = document.getElementById("executeBtn");
+    const messagesDiv = document.getElementById("messages");
+    const publishSection = document.getElementById("publishSection");
+    const destLabel = document.getElementById("destLabel");
+    const ticket = document.getElementById("ticket");
+
+    command.addEventListener("change", () => {
+      if (command.value === "send") {
+        publishSection.style.display = "flex";
+      } else {
+        publishSection.style.display = "none";
+      }
+      destination.value = ''
+    });
+
+    connectBtn.addEventListener("click", () => {
+      if (client && client.connected) {
+        client.deactivate()
+        return
+      }
+
+      client = new StompJs.Client({
+        brokerURL: wsUrl.value,
+        reconnectDelay: 0,
+        connectHeaders: {
+          Authorization: ticket.value
+        },
+        debug: (str) => console.log(str),
+        onDisconnect: (frame) => {
+          log("🔴 Desconetado do broker STOMP.");
+          connectBtn.innerText = "Conectar"
+        },
+        onConnect: () => {
+          log("🟢 Conectado ao broker STOMP.");
+          const sub = client.subscribe('/service-order/data', ({ body }) => {
+            log('📩 Mensagem recebida: ' + body)
+            sub.unsubscribe()
+          })
+        },
+        onStompError: (frame) => {
+          log("❌ Erro STOMP: " + frame.headers["message"]);
+          // log(frame.body);
+        },
+      });
+      client.onWebSocketClose = () => {
+        log("⚠️ Conexão WebSocket fechada.");
+        connectBtn.innerText = "Conectar"
+      };
+      client.activate();
+      connectBtn.innerText = "Desconectar"
+    });
+
+    executeBtn.addEventListener("click", () => {
+      if (!client || (command.value === "send" && !client.connected)) {
+        log("Você precisa se conectar primeiro.");
+        return;
+      }
+
+      const dest = destination.value;
+
+      if (command.value === "subscribe") {
+        if (subscription) subscription.unsubscribe();
+        subscription = client.subscribe(dest, (msg) => {
+          log("📩 Mensagem recebida: " + msg.body);
+        });
+        log(`📡 Inscrito em: ${dest}`);
+      }
+
+      if (command.value === "send") {
+        const body = messageBody.value;
+        client.publish({ destination: '/app' + dest, body });
+        log(`📤 Mensagem enviada para ${dest}: ${body}`);
+      }
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      messagesDiv.innerText = "";
+    });
+
+    function log(msg) {
+      messagesDiv.innerText += msg + "\n";
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+  </script>
+</body>
+
+</html>

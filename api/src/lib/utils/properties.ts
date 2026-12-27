@@ -12,7 +12,8 @@ const envSchema = z.object({
   WEB_APP_ENDPOINT: z.string(),
   WEB_APP_PASSWORD_RESET_ROUTE: z.string(),
   REDIS_PASSWORD: z.string(),
-  WEBSOCKET_TICKET_TTL: z.string().transform(val => Number(val))
+  WEBSOCKET_TICKET_TTL: z.string().transform(val => Number(val)),
+  REALTIMEMS_BASE_URL: z.string()
 })
 export type Properties = z.infer<typeof envSchema>
 
